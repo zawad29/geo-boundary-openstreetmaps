@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Crosshair cursor while drawing a polygon. */
+.maplibregl-canvas-container.drawing,
+.maplibregl-canvas-container.drawing .maplibregl-canvas {
+  cursor: crosshair !important;
+}
