@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import BoundaryPreview from './BoundaryPreview';
-import type { OfficeWithBoundary } from '@/types';
+import type { OfficeWithBoundary } from './types';
 
 interface Props {
   polygon: GeoJSON.Feature<GeoJSON.Polygon>;
@@ -11,6 +11,7 @@ interface Props {
   onCancel: () => void;
 }
 
+/** Centered modal: preview the drawn polygon + pick an office to assign it to. */
 export default function AssignDialog({ polygon, offices, onConfirm, onCancel }: Props) {
   const [selected, setSelected] = useState<number | ''>('');
   const [saving, setSaving] = useState(false);

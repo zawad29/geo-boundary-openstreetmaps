@@ -8,6 +8,7 @@ const SIZE = 200;
 const PAD = 10;
 const SPAN = SIZE - PAD * 2; // 180 → maps to [10, 190]
 
+/** Plain SVG outline of a polygon, normalized to fit a 200×200 box. No tiles. */
 export default function BoundaryPreview({ polygon }: Props) {
   const ring = polygon.geometry.coordinates[0] ?? [];
   if (ring.length === 0) return null;

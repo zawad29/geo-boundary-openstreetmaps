@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
+import '@/components/geo-boundary/geo-boundary.css';
 
 export const metadata: Metadata = {
   title: 'Geo Boundary POC',

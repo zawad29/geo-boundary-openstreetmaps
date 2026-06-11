@@ -8,9 +8,3 @@ body {
   margin: 0;
   padding: 0;
 }
-
-/* Crosshair cursor while drawing a polygon. */
-.maplibregl-canvas-container.drawing,
-.maplibregl-canvas-container.drawing .maplibregl-canvas {
-  cursor: crosshair !important;
-}

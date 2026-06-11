@@ -1,21 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import AssignDialog from '@/components/AssignDialog';
-import type { OfficeWithBoundary } from '@/types';
+import type { OfficeWithBoundary } from '@/components/geo-boundary';
 
-const MapView = dynamic(() => import('@/components/MapView'), { ssr: false });
+// maplibre-gl is browser-only → load the editor with SSR disabled.
+const GeoBoundaryEditor = dynamic(
+  () => import('@/components/geo-boundary').then((m) => m.GeoBoundaryEditor),
+  { ssr: false },
+);
 
 export default function Page() {
   const [offices, setOffices] = useState<OfficeWithBoundary[]>([]);
-  const [drawingEnabled, setDrawingEnabled] = useState(false);
-  const [pendingPolygon, setPendingPolygon] =
-    useState<GeoJSON.Feature<GeoJSON.Polygon> | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [mapReady, setMapReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const fetchOffices = useCallback(async () => {
     try {
@@ -32,64 +29,24 @@ export default function Page() {
     fetchOffices();
   }, [fetchOffices]);
 
-  const handlePolygonComplete = useCallback(
-    (feature: GeoJSON.Feature<GeoJSON.Polygon>) => {
-      setPendingPolygon(feature);
-      setDialogOpen(true);
-      // Drawing stays enabled so the shape remains visible behind the dialog.
-    },
-    [],
-  );
-
-  const handleToggleDraw = useCallback(() => {
-    setDrawingEnabled((v) => !v);
-  }, []);
-
-  const handleCancel = useCallback(() => {
-    setDialogOpen(false);
-    setPendingPolygon(null);
-    setDrawingEnabled(false);
-  }, []);
-
-  const handleConfirm = useCallback(
-    async (officeId: number) => {
+  // Host owns persistence. Save, then refresh local state so the map re-renders.
+  const handleAssign = useCallback(
+    async (officeId: number, geojson: GeoJSON.Feature<GeoJSON.Polygon>) => {
       const res = await fetch('/api/boundaries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ officeId, geojson: pendingPolygon }),
+        body: JSON.stringify({ officeId, geojson }),
       });
-      if (!res.ok) {
-        throw new Error('save failed');
-      }
-      setDialogOpen(false);
-      setPendingPolygon(null);
-      setDrawingEnabled(false);
+      if (!res.ok) throw new Error('save failed');
       await fetchOffices();
-      setRefreshKey((k) => k + 1);
     },
-    [pendingPolygon, fetchOffices],
+    [fetchOffices],
   );
-
-  const toggleLabel = drawingEnabled ? 'Cancel Drawing' : 'Draw Boundary';
-  const toggleClass = useMemo(() => {
-    const base =
-      'px-4 py-1.5 rounded text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
-    return drawingEnabled
-      ? `${base} bg-red-600 hover:bg-red-700`
-      : `${base} bg-blue-600 hover:bg-blue-700`;
-  }, [drawingEnabled]);
 
   return (
     <main className="flex flex-col h-screen">
-      <header className="h-[52px] shrink-0 flex items-center justify-between px-4 border-b border-gray-200 bg-white">
+      <header className="h-[52px] shrink-0 flex items-center px-4 border-b border-gray-200 bg-white">
         <h1 className="text-base font-semibold text-gray-800">Geo Boundary POC</h1>
-        <button
-          className={toggleClass}
-          onClick={handleToggleDraw}
-          disabled={!mapReady || dialogOpen}
-        >
-          {toggleLabel}
-        </button>
       </header>
 
       {loadError && (
@@ -98,23 +55,11 @@ export default function Page() {
         </div>
       )}
 
-      <div className="relative flex-1">
-        <MapView
-          drawingEnabled={drawingEnabled}
-          onPolygonComplete={handlePolygonComplete}
-          onReady={() => setMapReady(true)}
-          refreshKey={refreshKey}
-        />
-      </div>
-
-      {dialogOpen && pendingPolygon && (
-        <AssignDialog
-          polygon={pendingPolygon}
-          offices={offices}
-          onConfirm={handleConfirm}
-          onCancel={handleCancel}
-        />
-      )}
+      <GeoBoundaryEditor
+        offices={offices}
+        onAssign={handleAssign}
+        className="flex-1"
+      />
     </main>
   );
 }

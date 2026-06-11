@@ -3,23 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import DrawControl from './DrawControl';
-import type { OfficeWithBoundary } from '@/types';
+import type { OfficeWithBoundary } from './types';
 
 const SOURCE_ID = 'boundaries-source';
 const FILL_LAYER = 'boundaries-fill';
 const LINE_LAYER = 'boundaries-line';
 const LABEL_LAYER = 'boundaries-labels';
 
-const DHAKA: [number, number] = [90.3563, 23.8103];
+export const DEFAULT_CENTER: [number, number] = [90.3563, 23.8103]; // Dhaka
+export const DEFAULT_ZOOM = 11;
 
-interface Props {
-  drawingEnabled: boolean;
-  onPolygonComplete: (feature: GeoJSON.Feature<GeoJSON.Polygon>) => void;
-  onReady: () => void;
-  refreshKey: number;
-}
-
-const OSM_STYLE: maplibregl.StyleSpecification = {
+export const DEFAULT_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
   sources: {
@@ -33,10 +27,18 @@ const OSM_STYLE: maplibregl.StyleSpecification = {
   layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
 };
 
-async function fetchFeatureCollection(): Promise<GeoJSON.FeatureCollection> {
-  const res = await fetch('/api/offices');
-  if (!res.ok) throw new Error('failed to load offices');
-  const offices: OfficeWithBoundary[] = await res.json();
+interface Props {
+  offices: OfficeWithBoundary[];
+  drawingEnabled: boolean;
+  onPolygonComplete: (feature: GeoJSON.Feature<GeoJSON.Polygon>) => void;
+  onReady: () => void;
+  center?: [number, number];
+  zoom?: number;
+  mapStyle?: maplibregl.StyleSpecification | string;
+}
+
+/** Build a FeatureCollection of assigned boundaries from host-provided offices. */
+function toFeatureCollection(offices: OfficeWithBoundary[]): GeoJSON.FeatureCollection {
   const features = offices
     .filter((o) => o.boundary)
     .map((o) => ({
@@ -50,14 +52,20 @@ async function fetchFeatureCollection(): Promise<GeoJSON.FeatureCollection> {
   return { type: 'FeatureCollection', features };
 }
 
-export default function MapView({
+/** MapLibre canvas: renders office boundaries + hosts the polygon draw tool. */
+export default function MapCanvas({
+  offices,
   drawingEnabled,
   onPolygonComplete,
   onReady,
-  refreshKey,
+  center = DEFAULT_CENTER,
+  zoom = DEFAULT_ZOOM,
+  mapStyle = DEFAULT_STYLE,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const officesRef = useRef(offices);
+  officesRef.current = offices;
   const [loaded, setLoaded] = useState(false);
 
   // Init map once.
@@ -66,19 +74,18 @@ export default function MapView({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: OSM_STYLE,
-      center: DHAKA,
-      zoom: 11,
+      style: mapStyle,
+      center,
+      zoom,
       // attributionControl defaults on → shows "© OpenStreetMap contributors"
     });
     mapRef.current = map;
 
-    map.on('load', async () => {
-      const data = await fetchFeatureCollection().catch(
-        () => ({ type: 'FeatureCollection', features: [] }) as GeoJSON.FeatureCollection,
-      );
-
-      map.addSource(SOURCE_ID, { type: 'geojson', data });
+    map.on('load', () => {
+      map.addSource(SOURCE_ID, {
+        type: 'geojson',
+        data: toFeatureCollection(officesRef.current),
+      });
 
       map.addLayer({
         id: FILL_LAYER,
@@ -116,18 +123,17 @@ export default function MapView({
       map.remove();
       mapRef.current = null;
     };
+    // Init-once: style/center/zoom are initial values; later changes are ignored
+    // by design (host can remount via `key` to re-init).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-fetch + setData when a boundary is saved.
+  // Re-render boundaries in place whenever the offices prop changes.
   useEffect(() => {
     if (!loaded || !mapRef.current) return;
     const src = mapRef.current.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
-    if (!src) return;
-    fetchFeatureCollection()
-      .then((fc) => src.setData(fc))
-      .catch(() => {});
-  }, [refreshKey, loaded]);
+    src?.setData(toFeatureCollection(offices));
+  }, [offices, loaded]);
 
   return (
     <div ref={containerRef} className="h-full w-full">

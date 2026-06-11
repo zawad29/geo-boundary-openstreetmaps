@@ -68,6 +68,7 @@ const DRAW_STYLES = [
   },
 ];
 
+/** Wraps mapbox-gl-draw; emits the finished polygon then clears the draw layer. */
 export default function DrawControl({ map, drawingEnabled, onPolygonComplete }: Props) {
   const drawRef = useRef<MapboxDraw | null>(null);
   const cbRef = useRef(onPolygonComplete);
