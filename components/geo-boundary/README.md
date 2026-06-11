@@ -13,11 +13,13 @@ persists — you supply the office data and a save callback.
 
 | File | Role |
 |---|---|
-| `GeoBoundaryEditor.tsx` | Top-level component — the only thing you render. Owns draw/dialog state. |
-| `MapCanvas.tsx` | MapLibre map: renders boundaries, hosts the draw tool. |
+| `GeoBoundaryEditor.tsx` | Top-level component — the only thing you render. Owns draw/query/dialog state. |
+| `MapCanvas.tsx` | MapLibre map: renders boundaries, hosts the draw tool + identify clicks. |
 | `DrawControl.tsx` | Wraps `@mapbox/mapbox-gl-draw`. |
 | `AssignDialog.tsx` | Assign modal. |
+| `IdentifyDialog.tsx` | "Which office is at this point?" result modal. |
 | `BoundaryPreview.tsx` | Pure SVG polygon preview. |
+| `geo.ts` | `pointInPolygon` helper (turf). |
 | `types.ts` | Public types. |
 | `geo-boundary.css` | Vendor CSS + draw cursor. Import once. |
 | `index.ts` | Barrel export. |
@@ -32,7 +34,8 @@ The folder imports **only npm packages** — nothing app-specific. Copy the whol
 ### 1. Dependencies
 
 ```bash
-npm install maplibre-gl @mapbox/mapbox-gl-draw
+npm install maplibre-gl @mapbox/mapbox-gl-draw \
+  @turf/boolean-point-in-polygon @turf/helpers
 npm install -D @types/mapbox__mapbox-gl-draw @types/geojson
 ```
 
@@ -165,6 +168,9 @@ interface OfficeWithBoundary extends Office {
 
 ## Flow
 
+The toolbar has two mutually-exclusive modes.
+
+### Draw Boundary
 1. Click **Draw Boundary** → cursor becomes a crosshair; click points, close the ring.
 2. Polygon completes → assign dialog opens (preview + office picker).
 3. Pick an office → **Assign** → `onAssign(officeId, geojson)` runs.
@@ -172,6 +178,14 @@ interface OfficeWithBoundary extends Office {
 
 Selecting an office that already has a boundary shows an overwrite warning;
 confirming replaces it (enforce one-boundary-per-office in your own data layer).
+
+### Find Office
+1. Click **Find Office** → cursor becomes a crosshair.
+2. Click any point on the map → a dialog lists every office whose boundary
+   contains that point (or "No office covers this point.").
+
+This is a pure client-side point-in-polygon lookup over the `offices` you
+already passed — no `onAssign`, no server call.
 
 ---
 

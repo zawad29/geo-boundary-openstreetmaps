@@ -32,6 +32,8 @@ interface Props {
   drawingEnabled: boolean;
   onPolygonComplete: (feature: GeoJSON.Feature<GeoJSON.Polygon>) => void;
   onReady: () => void;
+  queryEnabled?: boolean;
+  onMapClick?: (lngLat: { lng: number; lat: number }) => void;
   center?: [number, number];
   zoom?: number;
   mapStyle?: maplibregl.StyleSpecification | string;
@@ -58,6 +60,8 @@ export default function MapCanvas({
   drawingEnabled,
   onPolygonComplete,
   onReady,
+  queryEnabled = false,
+  onMapClick,
   center = DEFAULT_CENTER,
   zoom = DEFAULT_ZOOM,
   mapStyle = DEFAULT_STYLE,
@@ -66,6 +70,8 @@ export default function MapCanvas({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const officesRef = useRef(offices);
   officesRef.current = offices;
+  const clickRef = useRef(onMapClick);
+  clickRef.current = onMapClick;
   const [loaded, setLoaded] = useState(false);
 
   // Init map once.
@@ -134,6 +140,21 @@ export default function MapCanvas({
     const src = mapRef.current.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
     src?.setData(toFeatureCollection(offices));
   }, [offices, loaded]);
+
+  // Identify mode: map click reports the clicked coordinate; cursor = crosshair.
+  useEffect(() => {
+    if (!loaded || !mapRef.current || !queryEnabled) return;
+    const map = mapRef.current;
+    const handleClick = (e: maplibregl.MapMouseEvent) => {
+      clickRef.current?.({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+    };
+    map.on('click', handleClick);
+    map.getCanvas().style.cursor = 'crosshair';
+    return () => {
+      map.off('click', handleClick);
+      map.getCanvas().style.cursor = '';
+    };
+  }, [queryEnabled, loaded]);
 
   return (
     <div ref={containerRef} className="h-full w-full">
